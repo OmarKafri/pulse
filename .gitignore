@@ -2,3 +2,5 @@ node_modules/
 dist/
 .env
 .next/
+secrets.txt
+CLAUDE.md
