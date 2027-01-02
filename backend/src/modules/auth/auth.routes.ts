@@ -2,26 +2,24 @@ import { Router } from "express";
 import { getCurrentUser, signIn, signUp } from "./auth.service.js";
 import { registerSchema, loginSchema } from "./auth.schema.js";
 import { validate } from "../../common/middlewares/validate.js";
-import { deleteSession, SESSION_TTL_SECONDS } from "./session.services.js";
+import { deleteSession } from "./session.services.js";
 import { requireAuth } from "../../common/middlewares/require-auth.js";
+import { COOKIE_NAME, setSessionCookie } from "./session.cookie.js";
 
 const router = Router();
 
 router.post("/register", validate(registerSchema), async (req, res) => {
-  const user = await signUp(req.body);
+  const addedUser = await signUp(req.body);
+  const { user, session } = addedUser;
+  setSessionCookie(res, session);
   res.status(201).json(user);
 });
 
 router.post("/login", validate(loginSchema), async (req, res) => {
   const rawUser = await signIn(req.body);
   const { user, session } = rawUser;
-  res.cookie("auth", session, {
-    httpOnly: true,
-    maxAge: 1000 * SESSION_TTL_SECONDS,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-  });
 
+  setSessionCookie(res, session);
   res.status(200).send(user);
 });
 
@@ -31,11 +29,11 @@ router.get("/me", requireAuth, async (req, res) => {
 });
 
 router.post("/logout", async (req, res) => {
-  const token = req.cookies.auth;
+  const token = req.cookies[COOKIE_NAME];
   if (token) {
     await deleteSession(token);
   }
-  res.clearCookie("auth");
+  res.clearCookie(COOKIE_NAME);
   res.status(200).send({ message: "Logged out successfully" });
 });
 
